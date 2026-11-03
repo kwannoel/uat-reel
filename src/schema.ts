@@ -71,6 +71,11 @@ export const StepSchema = z
       .optional()
       .describe("capture only: the variable name"),
     pattern: z.string().optional().describe("capture only: keep the first group of this regular expression"),
+    qr: z.boolean().optional().describe("capture only: read the QR code the target shows instead of its text"),
+    reload: z
+      .boolean()
+      .optional()
+      .describe("expect only: reload the page until the expect passes, for up to a minute, when the page does not update itself"),
     secret: z
       .boolean()
       .optional()
@@ -121,6 +126,12 @@ export const StepSchema = z
     if ((step.as !== undefined || step.pattern !== undefined) && action !== "capture") {
       ctx.addIssue({ code: "custom", message: "as and pattern only apply to capture" });
     }
+    if (step.qr && action !== "capture") {
+      ctx.addIssue({ code: "custom", message: "qr only applies to capture" });
+    }
+    if (step.reload && action !== "expect") {
+      ctx.addIssue({ code: "custom", message: "reload only applies to expect" });
+    }
     if (step.pattern !== undefined) {
       try {
         new RegExp(step.pattern, "u");
@@ -170,7 +181,12 @@ export const ServiceSchema = z
     run: CommandSchema.describe("Executable and arguments, no shell; runs until the film is done"),
     cwd: z.string().optional().describe("Working folder, relative to the storyboard's folder (or --dir)"),
     env: z.record(z.string(), z.string()).optional().describe("Added to the inherited environment"),
-    ready: z.url().describe("Answers any HTTP response once the service is up; must not answer before it starts"),
+    ready: z
+      .url()
+      .optional()
+      .describe(
+        "Answers any HTTP response once the service is up; must not answer before it starts. Leave out for a background worker, which counts as up once it has run for a second without exiting",
+      ),
     timeout: z.number().int().positive().default(120_000).describe("Milliseconds to wait for ready"),
     before: z.array(CommandSchema).default([]).describe("Commands run once before this service starts"),
   })

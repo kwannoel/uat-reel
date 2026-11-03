@@ -132,7 +132,11 @@ scenes:
 - `capture: <selector>` with `as: <name>` stores the element's text, or a form field's value, at run
   time. `pattern` keeps only a regular expression's first group. `{{name}}` inserts it into any later
   string, including selectors, `goto`, `value` and captions. Lint rejects a `{{name}}` used before its
-  capture.
+  capture. `qr: true` screenshots the target and decodes a QR code in it (jsQR), for a payment
+  provider's sandbox that encodes its test payment link as a QR code.
+- `expect` with `reload: true` is for a change made off the page, by a background job, on a page that
+  does not poll: it tries for 3 s, reloads, and tries again, for up to a minute. Like every wait on
+  the app, the time is cut from the video.
 - `offCamera: true` on a step or a scene runs it without recording. An off-camera scene moves the app
   along (for example, an approval the film only mentions) and gets no chapter. Chapter cards number
   only the scenes on camera, so the film shows no gaps. Lint warns about
@@ -180,6 +184,9 @@ services:
 - **Order.** For each service in order: its `before` commands, then start it, then wait until `ready`
   answers any HTTP response (default `timeout` 120 s). Then `setup`, then the scenes. A service that
   exits while starting fails the run with the end of its log.
+- **Workers.** A service without `ready` is a background job the app needs while it is filmed, such
+  as a scheduled worker run in a loop. It counts as up once it has run for a second without exiting;
+  it has no port to check, so nothing guards against a copy already running.
 - **Never someone else's app.** If a `ready` URL already answers before its service starts, the run
   stops: something else holds that port. `--no-services` films against an app you started yourself
   (and skips `before`).

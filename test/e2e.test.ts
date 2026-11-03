@@ -124,6 +124,63 @@ describe("storyboard services", () => {
   });
 });
 
+describe("QR captures and reloading expects", () => {
+  it("decodes a QR code from a screenshot", async () => {
+    const QRCode = (await import("qrcode")).default;
+    const { decodeQr } = await import("../src/qr.js");
+    const png = await QRCode.toBuffer("https://pay.example/mock/123?signature=abc", { margin: 2, width: 240 });
+    expect(decodeQr(png)).toBe("https://pay.example/mock/123?signature=abc");
+    const { PNG } = await import("pngjs");
+    const blank = new PNG({ width: 40, height: 40 });
+    blank.data.fill(255);
+    expect(decodeQr(PNG.sync.write(blank))).toBeNull();
+  });
+
+  it("captures a QR code's link and reloads until a background change shows", { timeout: 120_000 }, async () => {
+    const QRCode = (await import("qrcode")).default;
+    const { createServer } = await import("node:http");
+    const { writeFile } = await import("node:fs/promises");
+    // The page shows "Refunded" only once it has been loaded three times, like a page that never polls.
+    let loads = 0;
+    const qr = await QRCode.toDataURL("http://127.0.0.1/paid", { margin: 2, width: 200 });
+    const server = createServer((req, res) => {
+      res.writeHead(200, { "content-type": "text/html" });
+      if (req.url === "/") loads++;
+      res.end(`<main><img id="qr" alt="QR" src="${qr}"><p id="status">${loads >= 3 ? "Refunded" : "Pending"}</p></main>`);
+    });
+    await new Promise<void>((done) => server.listen(0, "127.0.0.1", done));
+    try {
+      const { port } = server.address() as { port: number };
+      const dir = await mkdtemp(join(tmpdir(), "uat-reel-qr-"));
+      const storyboard = join(dir, "qr.storyboard.yaml");
+      await writeFile(
+        storyboard,
+        `title: QR and reload
+baseUrl: http://127.0.0.1:${port}
+scenes:
+  - id: pay
+    title: Pay
+    steps:
+      - goto: /
+        say: The page shows a QR code.
+      - capture: "#qr"
+        qr: true
+        as: link
+      - expect: "#status"
+        text: Refunded
+        reload: true
+`,
+      );
+      const { manifest } = await run({ storyboard, out: join(dir, "out"), mode: "rehearse" });
+      expect(manifest.ok, manifest.error?.message).toBe(true);
+      expect(loads).toBeGreaterThanOrEqual(3);
+      expect(manifest.expects.map((e) => e.ok)).toEqual([true]);
+    } finally {
+      await new Promise((done) => server.close(done));
+    }
+  });
+});
+
 describe("overlay inside a modal dialog", () => {
   it("draws the box, dim and cursor in the dialog's top layer", { timeout: 60_000 }, async () => {
     const { chromium } = await import("playwright");

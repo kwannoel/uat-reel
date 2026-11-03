@@ -97,8 +97,8 @@ scenes:
 
 **Actions** (one per step): `goto`, `click`, `fill` + `value`, `press` (+ `on`), `select` + `value`,
 `check`, `uncheck`, `hover`, `scroll`, `waitFor`, `wait` (ms), `expect` (+ `text`, or `hidden: true` to
-wait for the target to disappear), `highlight`,
-`capture` + `as` (+ `pattern`). A step with only `say` is a narration beat.
+wait for the target to disappear, + `reload: true` to reload until it passes), `highlight`,
+`capture` + `as` (+ `pattern`, or `qr: true`). A step with only `say` is a narration beat.
 
 **Modifiers:** `say` (caption), `box` (red box, with an optional label), `note` (popover text),
 `pause` (extra ms), `secret` (on `fill`; see below), `offCamera` (run without recording).
@@ -182,13 +182,18 @@ scenes:
 
 - `capture` stores an element's text, or a form field's value. `pattern` keeps the first group of a
   regular expression. `{{name}}` inserts it into any later string. Lint rejects a name used before it
-  is captured.
+  is captured. With `qr: true` it stores the text of a QR code the target shows, such as a payment
+  provider's test link, so a film can follow it.
+- `expect` with `reload: true` reloads the page until the expect passes, for up to a minute: for a
+  change a background job makes on a page that does not poll. The wait is cut from the video.
 - Waits on the app longer than `pacing.cutAfter` (default 1000 ms) become **jump cuts**, listed in
   `manifest.json` and `REVIEW.md`.
 - `services` start the app being filmed, so one command films from nothing. Each runs its `before`
   commands, starts, and must answer at `ready` within `timeout` (default 120 s). If a `ready` URL
   already answers, the run stops rather than film someone else's app; `--no-services` films against
   one you started. Services stop after the run, even a failed one; logs go to `services/<name>.log`.
+  Leave out `ready` for a background worker, such as a scheduled job run in a loop: it counts as up
+  once it has run for a second without exiting.
 - `record --from <scene>` replays the earlier scenes unrecorded to rebuild app state and captures,
   re-records that scene and every later one, and reuses the earlier scenes' saved segments. It needs
   `setup` (or `--no-setup` to replay on the current state). A replay whose `capture` reads differently

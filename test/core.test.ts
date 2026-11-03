@@ -229,6 +229,13 @@ ${body}`;
     expect(() => parseStoryboard(story(`  - id: a\n    title: A\n    actor: buyer\n    steps:\n      - click: "#x"\n        as: y`))).toThrow(/as and pattern only apply to capture/);
   });
 
+  it("allows qr only on capture and reload only on expect", () => {
+    const steps = (lines: string) => story(`  - id: a\n    title: A\n    actor: buyer\n    steps:\n${lines}`);
+    expect(() => parseStoryboard(steps(`      - capture: "#qr"\n        as: link\n        qr: true\n      - expect: "#status"\n        text: Paid\n        reload: true`))).not.toThrow();
+    expect(() => parseStoryboard(steps(`      - click: "#qr"\n        qr: true`))).toThrow(/qr only applies to capture/);
+    expect(() => parseStoryboard(steps(`      - click: "#status"\n        reload: true`))).toThrow(/reload only applies to expect/);
+  });
+
   it("lints actors, variable order and off-camera captions", () => {
     const sb = parseStoryboard(
       story(`  - id: a

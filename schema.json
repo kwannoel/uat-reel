@@ -160,6 +160,14 @@
                   "description": "capture only: keep the first group of this regular expression",
                   "type": "string"
                 },
+                "qr": {
+                  "description": "capture only: read the QR code the target shows instead of its text",
+                  "type": "boolean"
+                },
+                "reload": {
+                  "description": "expect only: reload the page until the expect passes, for up to a minute, when the page does not update itself",
+                  "type": "boolean"
+                },
                 "secret": {
                   "description": "fill only: value comes from an env var and must go into a password field; typed without animation",
                   "type": "boolean"
@@ -240,9 +248,9 @@
             }
           },
           "ready": {
+            "description": "Answers any HTTP response once the service is up; must not answer before it starts. Leave out for a background worker, which counts as up once it has run for a second without exiting",
             "type": "string",
-            "format": "uri",
-            "description": "Answers any HTTP response once the service is up; must not answer before it starts"
+            "format": "uri"
           },
           "timeout": {
             "default": 120000,
@@ -267,8 +275,7 @@
         },
         "required": [
           "name",
-          "run",
-          "ready"
+          "run"
         ],
         "additionalProperties": false
       }
@@ -563,6 +570,14 @@
                 "pattern": {
                   "description": "capture only: keep the first group of this regular expression",
                   "type": "string"
+                },
+                "qr": {
+                  "description": "capture only: read the QR code the target shows instead of its text",
+                  "type": "boolean"
+                },
+                "reload": {
+                  "description": "expect only: reload the page until the expect passes, for up to a minute, when the page does not update itself",
+                  "type": "boolean"
                 },
                 "secret": {
                   "description": "fill only: value comes from an env var and must go into a password field; typed without animation",

@@ -13,6 +13,7 @@ import { parseStoryboard } from "./load.js";
 import type { Manifest, Rect, SceneTake } from "./manifest.js";
 import { burnCaptions, hasFfmpeg, joinSegments, softCaptions } from "./media.js";
 import { installOverlay } from "./overlay-page.js";
+import { decodeQr } from "./qr.js";
 import { buildReviewPack } from "./reviewpack.js";
 import { runCommands, startServices, type RunningServices } from "./services.js";
 import { ffmpegVersion, isSecretEnv, playwrightVersion, reproduceScript, toolCommit } from "./reproduce.js";
@@ -61,6 +62,9 @@ const POINTER = new Set(["click", "fill", "select", "check", "uncheck", "hover"]
 const BOX_AFTER = new Set(["expect", "waitFor", "fill", "select", "check", "uncheck", "capture"]);
 
 /** Actions that wait on the app; a wait longer than `pacing.cutAfter` is cut from the video. */
+/** An expect with `reload` tries for this long, reloading after each failed try of RELOAD_EVERY_MS. */
+const RELOAD_FOR_MS = 60_000;
+const RELOAD_EVERY_MS = 3_000;
 const CUTTABLE = new Set(["goto", "click", "press", "select", "check", "uncheck", "scroll", "waitFor", "expect", "capture"]);
 
 const FAST = { afterAction: 0, boxHold: 150, typeDelay: 0, cursorMs: 0, tail: 0, cutAfter: 0 };
@@ -356,8 +360,8 @@ export async function run(opts: RunOptions): Promise<RunResult> {
     }
   };
 
-  const expectText = async (loc: Locator, text: string) => {
-    const deadline = Date.now() + (opts.timeoutMs ?? 10_000);
+  const expectText = async (loc: Locator, text: string, ms = opts.timeoutMs ?? 10_000) => {
+    const deadline = Date.now() + ms;
     let seen = "";
     while (Date.now() < deadline) {
       seen = (await loc.innerText().catch(() => "")) ?? "";
@@ -413,11 +417,14 @@ export async function run(opts: RunOptions): Promise<RunResult> {
         break;
       case "capture": {
         await loc!.waitFor({ state: "visible" });
-        const text = await loc!.evaluate((el) =>
-          el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
-            ? el.value
-            : (el as HTMLElement).innerText,
-        );
+        const text = step.qr
+          ? decodeQr(await loc!.screenshot())
+          : await loc!.evaluate((el) =>
+              el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement || el instanceof HTMLSelectElement
+                ? el.value
+                : (el as HTMLElement).innerText,
+            );
+        if (text === null) throw new Error(`no QR code found in ${target}`);
         vars[step.as!] = captured(text, step.pattern);
         take.captures[step.as!] = vars[step.as!]!;
         break;
@@ -425,8 +432,24 @@ export async function run(opts: RunOptions): Promise<RunResult> {
       case "expect": {
         const entry = { t: now(), ...current, target: target!, text: step.text, hidden: step.hidden, ok: false };
         take.expects.push(entry);
-        await loc!.waitFor({ state: step.hidden ? "hidden" : "visible" });
-        if (step.text !== undefined) await expectText(loc!, step.text);
+        if (step.reload) {
+          // The page shows a background change only after a reload; each try gets a few seconds.
+          const deadline = Date.now() + RELOAD_FOR_MS;
+          for (;;) {
+            try {
+              await loc!.waitFor({ state: step.hidden ? "hidden" : "visible", timeout: RELOAD_EVERY_MS });
+              if (step.text !== undefined) await expectText(loc!, step.text, RELOAD_EVERY_MS);
+              break;
+            } catch (err) {
+              if (Date.now() > deadline) throw err;
+              await page.reload({ waitUntil: "load" });
+              await sync();
+            }
+          }
+        } else {
+          await loc!.waitFor({ state: step.hidden ? "hidden" : "visible" });
+          if (step.text !== undefined) await expectText(loc!, step.text);
+        }
         entry.ok = true;
         entry.t = now();
         if (rehearse && !boxed) await shot("expect");

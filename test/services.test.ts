@@ -61,6 +61,33 @@ describe("services", () => {
     }
   });
 
+  it("runs a worker without a ready URL until the run stops it", { timeout: 30_000 }, async () => {
+    const out = await mkdtemp(join(tmpdir(), "uat-reel-svc-"));
+    const pidFile = join(out, "worker.pid");
+    const lines: string[] = [];
+    const running = await startServices(
+      [service({ name: "worker", run: [process.execPath, "-e", `require("node:fs").writeFileSync(${JSON.stringify(pidFile)}, String(process.pid)); setInterval(() => console.log("tick"), 100)`] })],
+      { root: out, out, log: (line) => lines.push(line) },
+    );
+    expect(lines).toContain("service worker: running");
+    const pid = Number(readFileSync(pidFile, "utf8"));
+    expect(() => process.kill(pid, 0)).not.toThrow();
+    await running.stop();
+    expect(() => process.kill(pid, 0)).toThrow();
+    expect(readFileSync(join(out, "services", "worker.log"), "utf8")).toContain("tick");
+  });
+
+  it("fails a worker that exits right after it starts", async () => {
+    const out = await mkdtemp(join(tmpdir(), "uat-reel-svc-"));
+    await expect(
+      startServices([service({ name: "worker", run: [process.execPath, "-e", 'console.error("no queue"); process.exit(2)'] })], {
+        root: out,
+        out,
+        log: () => {},
+      }),
+    ).rejects.toThrow(/worker stopped \(exit 2\) right after it started[^]*no queue/);
+  });
+
   it("fails with the end of the log when a service exits before it is ready", async () => {
     const out = await mkdtemp(join(tmpdir(), "uat-reel-svc-"));
     const port = await freePort();

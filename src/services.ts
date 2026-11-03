@@ -62,13 +62,17 @@ async function logTail(path: string, lines = 20): Promise<string> {
   return text.trimEnd().split("\n").slice(-lines).join("\n");
 }
 
+/** How long a service without `ready` must keep running to count as up. */
+const WORKER_SETTLE_MS = 1000;
+
 export interface RunningServices {
   stop(): Promise<void>;
 }
 
 /**
  * Starts each service in order: its `before` commands, then the service in its own process group, then a wait until `ready` answers.
- * Refuses a service whose `ready` URL already answers, so a run never films an app it did not start.
+ * Refuses a service whose `ready` URL already answers, so a run never films an app it did not start. A service without `ready`
+ * is a background worker: it is up once it has run for WORKER_SETTLE_MS without exiting.
  */
 export async function startServices(
   services: Service[],
@@ -93,7 +97,7 @@ export async function startServices(
   try {
     if (services.length) await mkdir(join(opts.out, "services"), { recursive: true });
     for (const service of services) {
-      if (await answers(service.ready)) {
+      if (service.ready && (await answers(service.ready))) {
         throw new Error(
           `service ${service.name}: ${service.ready} already answers before it started; stop what is running there, or pass --no-services to film against it`,
         );
@@ -126,6 +130,12 @@ export async function startServices(
       });
       started.push({ name: service.name, child, exited });
 
+      if (!service.ready) {
+        await Promise.race([exited, sleep(WORKER_SETTLE_MS)]);
+        if (failure) throw new Error(`service ${service.name} stopped (${failure}) right after it started:\n${await logTail(logPath)}`);
+        opts.log(`service ${service.name}: running`);
+        continue;
+      }
       const deadline = Date.now() + service.timeout;
       while (!(await answers(service.ready))) {
         if (failure) throw new Error(`service ${service.name} stopped (${failure}) before ${service.ready} answered:\n${await logTail(logPath)}`);
