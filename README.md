@@ -313,3 +313,13 @@ the example films and rewrites the clips in `docs/media/`.
 ## License
 
 MIT
+
+## Tools
+
+What uat-reel does is also a set of tools, declared with
+[service-kit](https://github.com/kwannoel/service-kit) in `src/tools.ts`: `init_storyboard`,
+`lint_storyboard`, `storyboard_schema`, `rehearse`, `record` and `review_pack`. Agents start them
+with `uat-reel mcp` (MCP over standard input and output; the registry says how), the registry calls
+them with `registry call uat-reel <tool>`, and `uat-reel tools` lists them. Rehearsing and recording
+log their progress on standard error.
+

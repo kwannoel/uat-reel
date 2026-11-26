@@ -8,6 +8,8 @@ import { buildReviewPack } from "./reviewpack.js";
 import { defaultOut, run, VERSION } from "./runner.js";
 import { StoryboardSchema } from "./schema.js";
 import { STARTER } from "./starter.js";
+import { runCli } from "service-kit";
+import { uatReelService } from "./tools.js";
 
 const HELP = `uat-reel ${VERSION}: storyboarded UAT videos with red-box highlights and captions
 
@@ -18,6 +20,7 @@ Usage
   uat-reel record <storyboard>             record video, captions and a review pack
   uat-reel review-pack <out-dir>           rebuild review/ from an existing recording
   uat-reel schema                          print the storyboard JSON Schema
+  uat-reel tools [<tool>]                  the same as tools (any is a command by its name), for agents
 
 Options
   --out <dir>        output folder (default out/<name> or out/<name>-rehearse)
@@ -123,7 +126,12 @@ async function main(argv: string[]): Promise<number> {
 
 class UsageError extends Error {}
 
-main(process.argv.slice(2)).then(
+// The tools by their names (uat-reel tools lists them), the manifest and MCP over standard input
+// and output go through service-kit; the commands above are run as they always were.
+const [first] = process.argv.slice(2);
+const service = uatReelService();
+if (first !== undefined && (["tools", "manifest", "mcp"].includes(first) || service.tool(first))) await runCli(service, process.argv.slice(2), { bin: "uat-reel" });
+else main(process.argv.slice(2)).then(
   (code) => process.exit(code),
   (err) => {
     if (err instanceof StoryboardError || err instanceof UsageError) console.error(`uat-reel: ${err.message}`);
