@@ -14,13 +14,14 @@ import { STARTER } from "./starter.js";
  * a while; their progress goes to standard error.
  */
 
-/** A storyboard's own mistakes are the caller's. */
+/** A storyboard's own mistakes, and a file that is not there, are the caller's. */
 function guarded<A, R>(work: (args: A) => Promise<R>): (args: A) => Promise<R> {
   return async (args) => {
     try {
       return await work(args);
     } catch (error) {
       if (error instanceof StoryboardError) throw new ToolError(error.message);
+      if ((error as NodeJS.ErrnoException)?.code === "ENOENT") throw new ToolError(`no such file: ${(error as NodeJS.ErrnoException).path ?? (error as Error).message}`);
       throw error;
     }
   };
