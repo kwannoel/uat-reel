@@ -307,7 +307,8 @@ See [docs/design.md](docs/design.md) for the design.
 
 ## Developing
 
-`npm run build`, then `npm test`; the end-to-end tests need ffmpeg. `npm run readme-media` re-records
+`npm test` builds first, then runs the tests (the parity tests run the built CLI, so running
+`npx vitest` alone needs `npm run build` before it); the end-to-end tests need ffmpeg. `npm run readme-media` re-records
 the example films and rewrites the clips in `docs/media/`.
 
 ## License

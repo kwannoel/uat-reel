@@ -4,7 +4,7 @@ import { z } from "zod";
 import { lint } from "./lint.js";
 import { loadStoryboard, StoryboardError } from "./load.js";
 import { buildReviewPack } from "./reviewpack.js";
-import { defaultOut, run, VERSION } from "./runner.js";
+import { VERSION } from "./version.js";
 import { StoryboardSchema } from "./schema.js";
 import { STARTER } from "./starter.js";
 
@@ -40,6 +40,8 @@ const filming = {
 };
 
 async function film(mode: "rehearse" | "record", args: { storyboard: string; out?: string; baseUrl?: string; headed?: boolean; timeoutMs?: number; setup?: boolean; services?: boolean; dir?: string; post?: boolean; from?: string }) {
+  // The runner loads Playwright: only when something is filmed, so every other tool, and the CLI, start quickly.
+  const { defaultOut, run } = await import("./runner.js");
   const { manifest, out } = await run({
     storyboard: args.storyboard,
     mode,

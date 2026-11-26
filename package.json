@@ -30,6 +30,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json && chmod +x dist/cli.js && node dist/cli.js schema > schema.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
+    "pretest": "npm run build",
     "test": "vitest run",
     "prepublishOnly": "npm run build && npm test",
     "readme-media": "node scripts/readme-media.mjs"

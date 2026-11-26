@@ -2,7 +2,7 @@
 import { parseArgs } from "node:util";
 import { formatFindings, type LintFinding } from "./lint.js";
 import { StoryboardError } from "./load.js";
-import { VERSION } from "./runner.js";
+import { VERSION } from "./version.js";
 import { callTool, fromText, runCli, ToolError } from "service-kit";
 import { uatReelService } from "./tools.js";
 

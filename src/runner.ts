@@ -22,7 +22,8 @@ import { parse } from "yaml";
 import { captured, interpolate } from "./vars.js";
 
 const require = createRequire(import.meta.url);
-export const VERSION: string = require("../package.json").version;
+export { VERSION } from "./version.js";
+import { VERSION } from "./version.js";
 
 export interface RunOptions {
   storyboard: string;

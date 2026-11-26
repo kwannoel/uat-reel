@@ -4,7 +4,7 @@
 // argument must exist. A new command or flag with no tool counterpart fails here until a tool
 // takes it, or it is added to ALLOWLIST, which is for pure plumbing only, with the reason.
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -95,19 +95,41 @@ describe("CLI and tools parity", () => {
   });
 });
 
-describe("the CLI's commands go through the tools", () => {
-  const cli = (args: string[]) => spawnSync(process.execPath, [new URL("../dist/cli.js", import.meta.url).pathname, ...args], { encoding: "utf8" });
+// These run the built CLI (dist/cli.js), so they need `npm run build` first; `npm test` does it
+// (pretest). Run alone with vitest, a missing or stale build fails here, saying so, rather than
+// as a puzzling mismatch below.
+const cliPath = new URL("../dist/cli.js", import.meta.url).pathname;
+function buildProblem(): string | undefined {
+  if (!existsSync(cliPath)) return "dist/cli.js is missing: run `npm run build` first (npm test does)";
+  const built = statSync(cliPath).mtimeMs;
+  const src = new URL("../src/", import.meta.url).pathname;
+  const newer = readdirSync(src).filter((name) => name.endsWith(".ts") && statSync(join(src, name)).mtimeMs > built);
+  return newer.length ? `dist/ is older than src/${newer[0]}: run \`npm run build\` first (npm test does)` : undefined;
+}
+
+// Each CLI start is a fresh Node process; on a loaded machine a few of them can take seconds, so
+// these tests get more time than vitest's 5s default, and each check says what the CLI printed.
+describe("the CLI's commands go through the tools", { timeout: 60_000 }, () => {
+  const cli = (args: string[]) => {
+    const problem = buildProblem();
+    if (problem) throw new Error(problem);
+    const result = spawnSync(process.execPath, [cliPath, ...args], { encoding: "utf8", timeout: 30_000 });
+    if (result.error) throw result.error;
+    return { ...result, said: `uat-reel ${args.join(" ")} exited ${result.status ?? result.signal}\nstdout: ${result.stdout}\nstderr: ${result.stderr}` };
+  };
 
   it("init and lint: the same file and findings as init_storyboard and lint_storyboard", async () => {
     const dir = await mkdtemp(join(tmpdir(), "uat-reel-parity-"));
     try {
       const file = join(dir, "a.storyboard.yaml");
-      expect(cli(["init", file]).stdout.trim()).toBe(`wrote ${file}`);
-      expect(cli(["init", file]).stderr).toContain("already exists");
+      const first = cli(["init", file]);
+      expect(first.stdout.trim(), first.said).toBe(`wrote ${file}`);
+      const again = cli(["init", file]);
+      expect(again.stderr, again.said).toContain("already exists");
       const lint = (await callTool(service, "lint_storyboard", { storyboard: file })) as { ok: boolean; findings: LintFinding[] };
       const run = cli(["lint", file]);
-      expect(run.status).toBe(lint.ok ? 0 : 1);
-      expect(run.stdout).toContain(formatFindings(lint.findings));
+      expect(run.status, run.said).toBe(lint.ok ? 0 : 1);
+      expect(run.stdout, run.said).toContain(formatFindings(lint.findings));
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
@@ -115,11 +137,12 @@ describe("the CLI's commands go through the tools", () => {
 
   it("refuses what the tools refuse", () => {
     const timeout = cli(["rehearse", "x.storyboard.yaml", "--timeout", "1.5"]);
-    expect(timeout.status).toBe(2);
-    expect(timeout.stderr).toContain("timeoutMs must be a whole number");
-    expect(cli(["rehearse", "x.storyboard.yaml", "--from", "a"]).stderr).toContain("--from only applies to record");
+    expect(timeout.status, timeout.said).toBe(2);
+    expect(timeout.stderr, timeout.said).toContain("timeoutMs must be a whole number");
+    const from = cli(["rehearse", "x.storyboard.yaml", "--from", "a"]);
+    expect(from.stderr, from.said).toContain("--from only applies to record");
     const missing = cli(["rehearse", "no-such.storyboard.yaml"]);
-    expect(missing.stderr).toContain("uat-reel: no such file:");
-    expect(missing.stderr).not.toContain("    at ");
+    expect(missing.stderr, missing.said).toContain("uat-reel: no such file:");
+    expect(missing.stderr, missing.said).not.toContain("    at ");
   });
 });
