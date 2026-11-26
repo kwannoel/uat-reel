@@ -57,8 +57,9 @@ out/<slug>/                  record output (video.mp4, captions, review/), usual
 out/<slug>-rehearse/         rehearse output (shots/)
 ```
 
-Run `npx uat-reel schema` for the full storyboard format, or `npx uat-reel init uat/<slug>.storyboard.yaml`
-for a starter.
+Its tools (`mcp__uat-reel__…`) do each stage: `storyboard_schema` gives the full storyboard format and
+`init_storyboard` writes a starter (`uat/<slug>.storyboard.yaml`). Without them (a workflow step, a
+plain session), the same run as `npx uat-reel <command>`: `schema`, `init`, `lint`, `rehearse`, `record`.
 
 ## 1. Storyboard
 
@@ -76,10 +77,8 @@ Leave out `say` and `box` at this stage.
 
 Iterate until both of these are clean:
 
-```bash
-npx uat-reel lint uat/<slug>.storyboard.yaml
-npx uat-reel rehearse uat/<slug>.storyboard.yaml   # no video, screenshots in out/<slug>-rehearse/shots
-```
+- `lint_storyboard`
+- `rehearse`: no video; screenshots in `out/<slug>-rehearse/shots`
 
 **Gate 1:** storyboard review, using `reviewers/storyboard.md`. Pass it the storyboard, the acceptance
 criteria, and the rehearse `shots/` and `manifest.json`.
@@ -122,9 +121,7 @@ Run `rehearse` again. Its `shots/` show each box exactly as it will be recorded.
 
 ## 4. Record
 
-```bash
-npx uat-reel record uat/<slug>.storyboard.yaml
-```
+`record` the storyboard. It takes a while.
 
 This produces:
 
